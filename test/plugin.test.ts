@@ -94,6 +94,7 @@ test('a board thread list keeps titles, counts, speed and update times, and reco
     updatedAt: new Date(2026, 11, 11, 23, 19, 22).getTime(),
   })
   assert.equal(rows[1].speed, undefined)
+  assert.equal(rows[1].updatedAt, new Date(2026, 11, 11, 23, 19, 17).getTime())
   assert.equal(text.split('\n')[0].split('<>')[1], 'はじめてのスレッド & 自己紹介 (12)')
   assert.deepEqual(c.storeData(), { 't2b:4153': 'zatsudan', 't2b:2368': 'zatsudan' })
 })

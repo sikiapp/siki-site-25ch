@@ -1,6 +1,6 @@
 {
   "name": "siki-site-25ch",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Siki site plugin for 2.5ちゃんねる (25ch.jp)",
   "private": true,
   "main": "dist/index.js",

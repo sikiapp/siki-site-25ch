@@ -61,7 +61,7 @@ async function page(ctx: SiteContext, url: string): Promise<string> {
 }
 
 export function parseThreadBoard(html: string): string | undefined {
-  return html.match(/<div class="breadcrumb">[\s\S]*?<a href="\/board\/([\w-]+)"/)?.[1]
+  return html.match(/<div\b[^>]*\bclass="breadcrumb"[^>]*>[\s\S]*?<a\b[^>]*\bhref="\/board\/([\w-]+)"/)?.[1]
 }
 
 export function parseBoardTitle(html: string): string | undefined {
@@ -96,16 +96,20 @@ export type ListedThread = ThreadRow & { board?: string }
 
 export function parseThreadList(html: string, board: string, ctx: SiteContext): ListedThread[] {
   const rows: ListedThread[] = []
-  for (const [, item] of html.matchAll(/<li>([\s\S]*?)<\/li>/g)) {
-    const link = item.match(/<a class="thread-link" href="\/thread\/(\d+)">([\s\S]*?)<\/a>/)
-    const titled = link?.[2].trim().match(/^([\s\S]*?)\s*\((\d+)\)$/)
+  for (const [li, item] of html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)) {
+    const link = item.match(/<a\b[^>]*\bclass="thread-link"[^>]*\bhref="\/thread\/(\d+)"[^>]*>([\s\S]*?)<\/a>/)
+      ?? item.match(/<a\b[^>]*\bhref="\/thread\/(\d+)"[^>]*\bclass="thread-link"[^>]*>([\s\S]*?)<\/a>/)
+    const titled = link && text(link[2]).match(/^([\s\S]*?)\s*\((\d+)\)$/)
     if (!link || !titled) continue
     const speed = item.match(/class="momentum-badge">勢い\s*([\d,]+)\/日/)?.[1]
-    const updated = item.match(/最終更新:\s*(\d{4}\/\d{2}\/\d{2})\(.\)\s*(\d{2}:\d{2}:\d{2})/)
+    const updated = item.match(/最終更新:?\s*(\d{4}\/\d{2}\/\d{2})\(.\)\s*(\d{2}:\d{2}:\d{2})/)
+    const itemBoard = item.match(/<a\b[^>]*\bclass="board-badge"[^>]*\bhref="\/board\/([\w-]+)"/)?.[1]
+      ?? li.match(/^<li\b[^>]*\bdata-board="([\w-]+)"/)?.[1]
+      ?? (board !== BOARD_ALL ? board : undefined)
     rows.push({
       threadkey: link[1],
-      board: item.match(/<a class="board-badge" href="\/board\/([\w-]+)"/)?.[1] ?? (board !== BOARD_ALL ? board : undefined),
-      title: text(titled[1]),
+      board: itemBoard,
+      title: titled[1],
       resCount: parseInt(titled[2]),
       speed: speed ? parseInt(speed.replace(/,/g, '')) : undefined,
       updatedAt: updated ? ctx.date.parse(`${updated[1]} ${updated[2]}`, 'yyyy/MM/dd HH:mm:ss') : undefined,
@@ -124,17 +128,17 @@ function normalizeBody(html: string): string {
 }
 
 export function parseThreadPage(html: string): ThreadPage {
-  const heading = html.match(/<h2 class="thread-title">([\s\S]*?)<\/h2>/)?.[1] ?? ''
-  const title = text(heading.replace(/<span class="board-badge">[\s\S]*?<\/span>/, ''))
+  const heading = html.match(/<h2\b[^>]*\bclass="thread-title"[^>]*>([\s\S]*?)<\/h2>/)?.[1] ?? ''
+  const title = text(heading.replace(/<span\b[^>]*\bclass="board-badge"[^>]*>[\s\S]*?<\/span>/, ''))
   const posts: Post[] = []
-  const re = /<div class="(post(?: [\w-]+)*)" id="res-(\d+)"[^>]*>([\s\S]*?)<div class="post-body">([\s\S]*?)<\/div>/g
+  const re = /<div class="(post(?: [\w-]+)*)" id="res-(\d+)"[^>]*>([\s\S]*?)<div class="post-body"[^>]*>([\s\S]*?)<\/div>/g
   for (const [, classes, n, header, body] of html.matchAll(re)) {
     const num = parseInt(n)
     if (!(num >= 1 && num <= THREAD_LIMIT)) continue
     posts.push({
       num,
-      name: header.match(/<span class="post-name">([\s\S]*?)<\/span>/)?.[1].trim() ?? '',
-      dateText: header.match(/<span class="post-date">([^<]*)<\/span>/)?.[1].trim() ?? '',
+      name: header.match(/<span class="post-name"[^>]*>([\s\S]*?)<\/span>/)?.[1].trim() ?? '',
+      dateText: header.match(/<span class="post-date"[^>]*>([^<]*)<\/span>/)?.[1].trim() ?? '',
       id: header.match(/<span class="post-id"[^>]*>ID:([^<\s]+)<\/span>/)?.[1],
       deleted: classes.split(' ').includes('post-abone'),
       body: normalizeBody(body),
